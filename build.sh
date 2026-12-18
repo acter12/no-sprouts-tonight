@@ -42,4 +42,4 @@ export KEYSTORE_PASS
 apksigner sign --ks "$KEYSTORE" --ks-pass env:KEYSTORE_PASS --out MoonRun.apk "$work/aligned.apk"
 apksigner verify --verbose MoonRun.apk
 zipalign -c 4 MoonRun.apk
-cp MoonRun.apk '僵尸大战植物.apk'
+cp MoonRun.apk '今晚不许发芽.apk'

@@ -1,8 +1,8 @@
-# 僵尸大战植物
+# 今晚不许发芽
 
 用考研英语词汇换取入场金币，在四条街道上种下守城的僵尸，拦住来捣乱的植物恶霸。竖屏，单机，支持 Android 和现代浏览器。游戏可离线运行，学习和战斗进度保存在本机。
 
-[下载 Android 安装包](https://github.com/acter12/zombies-vs-plants/releases/latest/download/zombies-vs-plants.apk) · [下载离线网页](https://github.com/acter12/zombies-vs-plants/releases/latest/download/zombies-vs-plants.html) · [查看发布记录](https://github.com/acter12/zombies-vs-plants/releases)
+[下载 Android 安装包](https://github.com/acter12/no-sprouts-tonight/releases/latest/download/no-sprouts-tonight.apk) · [下载离线网页](https://github.com/acter12/no-sprouts-tonight/releases/latest/download/no-sprouts-tonight.html) · [查看发布记录](https://github.com/acter12/no-sprouts-tonight/releases)
 
 <p>
   <img src="docs/home.png" width="23%" alt="月光镇夜景与主菜单">
@@ -27,7 +27,7 @@
 需要 Python 3.9 或更新版本。生成独立网页后可用浏览器直接打开。
 
 ```sh
-python3 assemble.py --offline zombies-vs-plants.html
+python3 assemble.py --offline no-sprouts-tonight.html
 ```
 
 开发时也可启动仅供本机访问的服务器，在浏览器打开 [本地游戏](http://127.0.0.1:8000/)。
@@ -45,7 +45,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory assets
 bash build.sh
 ```
 
-构建会生成 `MoonRun.apk` 和同内容的 `僵尸大战植物.apk`。最低系统版本为 Android 7.0，需要支持现代 JavaScript 的系统 WebView。可以通过 `ANDROID_JAR` 和 `ANDROID_BUILD_TOOLS` 分别指定平台 JAR 和工具目录。
+构建会生成 `MoonRun.apk` 和同内容的 `今晚不许发芽.apk`。最低系统版本为 Android 7.0，需要支持现代 JavaScript 的系统 WebView。可以通过 `ANDROID_JAR` 和 `ANDROID_BUILD_TOOLS` 分别指定平台 JAR 和工具目录。
 
 默认开发签名在本机生成。自有签名请通过环境变量 `KEYSTORE` 和 `KEYSTORE_PASS` 指定密钥库路径及密码。密钥和密码请勿提交到仓库。自行构建的签名与发行版不同，无法直接覆盖安装发行版。
 
