@@ -1,0 +1,273 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no"><title>僵尸大战植物</title>
+<style>*{touch-action:none;user-select:none}body{margin:0;background:#15122d;display:grid;place-items:center;height:100vh}canvas{width:min(100vw,50vh);height:min(200vw,100vh)}</style><canvas width=840 height=1680></canvas>
+<script>
+const c=document.querySelector('canvas'),g=c.getContext('2d'),R=Math.random,A=Math.abs
+g.scale(2,2)
+// word bank
+let d=JSON.parse(localStorage.moon||'null')||{gold:0,n:0,done:[],best:0,sound:true},save=()=>localStorage.moon=JSON.stringify(d)
+let page='home',buttons=[],t=0,ac,idx,opts,wrong
+// include score
+const white='#fff6df',mint='#76f6c3',gold='#ffda69',ink='#211936',pink='#ff7991',dim='#c2bfe7'
+function box(x,y,w,h,r,b,s){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);paint(b,s)}
+function paint(b,s){g.fillStyle=b;g.fill();if(s){g.lineWidth=4;g.strokeStyle=s;g.stroke()}}
+function dot(x,y,r,b,s){g.beginPath();g.arc(x,y,r,0,7);paint(b,s)}
+function txt(a,x,y,z,b=white){g.fillStyle=b;g.font='900 '+z+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(a,x,y)}
+function local(x,y,k,a,fn){g.save();g.translate(x,y);g.rotate(a);g.scale(k,k);fn();g.restore()}
+function btn(y,label,fn,b=mint,x=36,w=348,h=59){box(x,y+5,w,h,19,ink);box(x,y,w,h,19,b);txt(label,x+w/2,y+h/2,19,b===panel?white:ink);buttons.push({x,y,w,h,fn})}
+const panel='#473d75'
+function gem(x,y,k=1){local(x,y,k,t*2,()=>{g.beginPath();for(let i=0;i<10;i++){let a=i*Math.PI/5,r=i%2?9:18;g.lineTo(r*Math.cos(a),r*Math.sin(a))}g.closePath();paint(gold,'#c76945');dot(-3,-3,3,white)})}
+function bun(x,y,k,a=0){local(x,y,k,a,()=>drawZombie(0,0,0,1,'idle',0,1))}
+function thug(x,y,k,type=0,a=0){local(x,y,k,a,()=>drawPlant(type,0,0,1,'idle',0))}
+function night(){
+let l=g.createLinearGradient(0,0,0,840);l.addColorStop(0,'#201943');l.addColorStop(.58,'#69498e');l.addColorStop(1,'#141732');box(0,0,420,840,0,l)
+for(let i=1;i<49;i++)dot(i*157%420,i*i*31%580,1.3+Math.sin(i+t),dim)
+dot(319,170,73,'#ffdf8522');dot(319,170,60,'#ffe29a');dot(339,145,12,'#f5c980')
+for(let i=0;i<17;i++){let y=520+55*Math.sin(i*8);box(i*27-10,y,39,400,12,'#26204a');box(i*27,y+21,6,15,2,'#a77586')}
+}
+function hud(){txt('第 '+(d.n+1)+' 组   ·   '+d.done.length+' / 10',105,49,17);box(293,27,101,43,21,ink);dot(317,48,13,gold);txt('＄',317,49,15,ink);txt(d.gold,357,49,20,gold)}
+function home(){box(16,27,180,44,22,'#19142cd9');hud();txt('N I G H T   •   S H I F T',210,111,15,mint);g.lineJoin='round';g.strokeStyle=ink;g.lineWidth=12;g.font='900 56px sans-serif';g.strokeText('僵尸大战植物',210,178);txt('僵尸大战植物',210,178,56,white)
+thug(75,335+8*Math.cos(t),1.23,0,-.26);thug(345,322,1.3,6,.3);bun(210,386+7*Math.sin(t*4),1.95,.09*Math.sin(t*3));gem(124,242,.8);gem(307,434)
+box(85,497,250,40,20,'#19142cd9');txt('月光镇   /   考研英语 1200',210,518,18)
+btn(570,d.done.length?'继续学词   '+d.done.length+' / 10':'考研 10 词   +10 金币',study)
+btn(650,d.ticket?'继续上局  ·  已付费':'选择关卡   ·   布阵',()=>page='ready',gold)
+btn(741,'训练所',()=>page='camp',panel,36,112,55);btn(741,'图鉴',()=>page='gallery',panel,155,110,55);btn(741,'声音',()=>page='audio',panel,272,112,55)}
+// include lexicon
+const Z=[
+['豆丁',60,95,16,1,'直线连射，后排主力','豆'],
+['灯笼',40,65,0,6,'每6秒产18，第3盏起产10','灯'],
+['饭团',45,420,0,1,'身后紧邻一格攻速提升 35%','盾'],
+['雪糕',80,90,11,1.3,'冰冻减速，配合雷尾防空','冰'],
+['锅锅',110,90,32,2.2,'爆炸溅射相邻路，破甲','爆'],
+['护士',75,85,0,2,'治疗周围九格，净化昏睡','＋'],
+['拳仔',70,210,33,.7,'隔盾出拳，无视护甲','拳'],
+['磁球',90,90,19,1.1,'优先击落飞行怪，三倍伤害','磁'],
+['雷尾',115,80,22,1.4,'穿透整路，可电落冰冻飞兵','电'],
+['纸符',65,75,12,.9,'远程封印地面特技，贴身压下飞兵','符'],
+['西瓜',55,55,170,1,'接敌自爆，波及附近三路','炸'],
+['星巫',140,75,26,1.25,'全场追击最靠近家门的敌人','★']]
+const E=[
+['番茄仔',85,15,15,'常见地面部队，成群压境'],
+['辣椒腿',65,32,14,'同路有近邻时移速增 42%'],
+['铁榴莲',170,11,20,'铁甲减伤 82%，掩护身后同伴'],
+['蒜头兵',115,17,18,'倒下时分裂成两只小番茄'],
+['飞蒲公',94,22,10,'飞越守军，空中抵抗普通攻击'],
+['竹炮手',105,13,23,'隔两格炮击，溅射左右同排'],
+['食人花',255,13,64,'击倒守军后回复 32% 生命'],
+['毒蘑菇',125,16,14,'撕咬时催眠目标及相邻守军'],
+['仙人掌',150,13,15,'持续治疗自身及附近的同伴'],
+['藤蔓贼',105,20,15,'中途转向防守薄弱的邻路'],
+['火龙果',190,14,22,'半血后狂暴，移速与攻击翻倍'],
+['霸王葵',530,9,38,'召唤援兵，破门即败']]
+const names='初见番茄 红灯小巷 铁皮来客 蒜头双生 风筝断线 落日葵王 竹林暗箭 大嘴晚餐 迷梦菌床 沙漠甘泉 偷渡花园 双线围城 怒火果园 铁甲洪流 空袭警报 梦游竹林 疾风藤桥 夜市暴动 裂变温室 铁壁花道 尖刺迷宫 烈火空港 群魔乱舞 最后月蚀'.split(' ')
+const colors=[mint,gold,'#ffbf91','#79dbff',pink,'#fff2ed','#fc9760','#ad9aff','#f9eb71','#c2fa94','#69dea6','#efa7ff']
+let level=1,deck=Array.isArray(d.hand8)?d.hand8.slice():[],focus=0,B,sel=0,fast=1,msg='',until=0,fx=[],won=false
+delete d.plan;d.open=d.open||1;d.medals=d.medals||{}
+if(Array.isArray(d.ticket)){d.gold+=10;d.ticket=null;save()}
+// include town
+// include story
+// include combat
+// include campaign
+// include ecology8
+// include scenery8
+// include command
+// include boss6
+// include effects
+// include plants
+// include zombies
+function start(){
+if(d.ticket){B=d.ticket;trial=B.trial||0;level=B.level;deck=B.deck}
+else{
+if(deck.length!==6||new Set(deck).size!==6||deck.some(i=>!Number.isInteger(i)||!Z[i]))return say('请选满六位守军')
+if(trial===2&&deck.includes(1))return say('断粮不能带灯笼');if(d.gold<10){d.pending={level,deck:[...deck],trial};save();return study()}d.pending=null;d.gold-=10;d.hand8=deck.slice();B={level,version:8,deck:[...deck],sun:220+Math.floor((level-1)/6)*30,life:trial===3?1:3,time:0,period:level===1?19:29,queue:battleQueue(),trial,units:[],foes:[],cool:Array(12).fill(0),pulse:0,kills:0,go:false}}
+if(!B.version){
+ // Paid saves keep their remaining queue, defenders, wounds and upgrades.
+ B.version=8;delete B.ops;delete B.task;delete B.scene;delete B.plan;delete B.scars
+ B.foes.forEach((e,i)=>e.id=i+1);B.serial=B.foes.length
+}
+B.facts=B.facts||{sleep:0,heal:0,theft:0,splash:0,lost:0}
+B.tally=B.tally||Z.map(()=>[0,0,0]);B.breach=B.breach||[0,0,0,0];B.stats=B.stats||training();B.joined=B.joined||{};B.relics=B.relics||[];B.wave=B.wave==null?Math.min(2,Math.floor(B.time/29)):B.wave;B.field=climate8(B.wave);page=B.choice?(B.beforeMove?'formation':'choose'):'play';fx=[];sel=page==='formation'?-2:(deck[0]??0);fast=1;msg='';mover=null;checkpoint()}
+function checkpoint(){d.ticket=B;save()}
+function hold(){if(page==='play'){page='pause';checkpoint()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hold()})
+function say(s){msg=s;until=t+1.7}
+function plant(l,r){
+if((B.trial===2&&sel===1)||(sel!==-1&&!deck.includes(sel)))return
+let u=B.units.find(v=>v.l===l&&v.r===r),z=Z[sel],y=176+r*85
+if(sel===-1){if(u){B.sun+=Math.floor(B.stats[u.i].cost*u.rank*(B.go?(has(4)?.9:.5):1));B.units.splice(B.units.indexOf(u),1);checkpoint()}return}
+if(u&&u.i!==sel)return say('换成同种尸宝可升星，或先撤回')
+if(u&&u.rank===3)return say('已满三星')
+if(!u&&B.foes.some(e=>e.l===l&&A(e.y-y)<32))return say('恶霸占据了这里')
+let stats=B.stats[sel];if(B.sun<stats.cost)return say('月光不足')
+if(B.cool[sel]>0)return say('还在冷却')
+B.sun-=stats.cost;B.cool[sel]=B.go?(sel===10?9:sel===1?5:1.6)*(has(4)?.5:1):0
+if(u){if(has(4))B.sun+=8;u.rank++;u.max+=stats.hp;u.hp+=stats.hp}
+else B.units.push({l,r,y,i:sel,rank:1,hp:stats.hp,max:stats.hp,cd:sel===1?6:0,sleep:0})
+beep(640);checkpoint()}
+function spawn(i,l,y=94,small=false){
+if(y===94&&i!==4&&i!==11&&!small&&ground8(l)==='T')y=239
+let hp=E[i][1]*(1+(level-1)*.033)*(small?.44:1)*(B.trial===3?1.25:1)
+B.serial=(B.serial||0)+1;B.foes.push({id:B.serial,i,l,y,hp,max:hp,cd:0,ice:0,seal:0,fly:i===4,armor:i===2,skill:5,small});bossSpawn(B.foes[B.foes.length-1])}
+const X=l=>60+100*l
+function flash(x,y,s,b){fx.push({x,y,s,b,ttl:.55})}
+function pulse(){if(!B.go)return;if(B.pulse>0)return say("月潮还需 "+Math.ceil(B.pulse)+" 秒")
+B.pulseAt=B.time;B.pulse=has(3)?18:26;fx.push({pulse:true,ttl:1});for(let e of B.foes){if(!e.fly)e.y=Math.max(88,e.y-98);e.ice=e.fly?1.5:3}beep(235);say('月潮击退！');checkpoint()}
+function fire(u){
+let i=u.i,p=Z[i],m=1+.85*(u.rank-1),near=v=>A(v.l-u.l)<=1&&A(v.y-u.y)<=88
+if(i===1){let n=(trained(1)?3:0)+Math.round((B.units.filter(v=>v.i===1).indexOf(u)<2?18:10)*(1+.35*(u.rank-1)));B.tally[i][2]+=n;B.sun+=n;flash(X(u.l),u.y,'+'+n,gold)}
+else if(i===5){for(let v of B.units.filter(v=>v.hp>0&&near(v))){let before=v.hp;v.hp=Math.min(v.max,v.hp+(trained(5)?46:32)*m);B.tally[i][2]+=v.hp-before;v.sleep=0}flash(X(u.l),u.y,'✚',mint)}
+else if(i===2)return
+else{
+let list=B.foes.filter(e=>e.hp>0&&(i!==9||!e.fly||u.y-e.y<49)&&(i===11||e.l===u.l&&e.y<=u.y+20)&&(![6,10].includes(i)||!e.fly&&u.y-e.y<(i===6?142:72))).sort((a,b)=>b.y-a.y)
+let a=(B.aim&&list.find(e=>e.id===B.aim))||(i===7?list.find(e=>e.fly)||list[0]:list[0]);if(!a)return
+let targets=i===8?list:i===4||i===10?B.foes.filter(e=>A(e.l-a.l)<=1&&A(e.y-a.y)<(i===4&&trained(i)?104:83)):[a]
+u.shots=(u.shots||0)+1
+for(let e of targets)launch(u,e,m)
+if(i===10){u.hp=0;fx.push({dead:true,x:X(u.l),y:u.y,k:.68,i,ttl:.88});flash(X(u.l),u.y,'轰！',gold)}
+}
+u.act=B.time;if(i===5)fx.push({heal:true,x:X(u.l),y:u.y,ttl:.8});u.cd=p[4]}
+function tick(dt){
+if(!B.go)return
+if(B.wave<2&&B.time+dt>=(B.wave+1)*(B.period||29)){B.wave++;B.field=climate8(B.wave);B.choice=true;page='choose';checkpoint();return}
+let old=Math.floor(B.time);B.time+=dt;B.sun+=dt*(B.trial===2?9:5);B.pulse=Math.max(0,B.pulse-dt)
+B.cool=B.cool.map(v=>Math.max(0,v-dt))
+while(B.queue.length&&B.queue[0].at<=B.time){let q=B.queue.shift();spawn(q.i,q.l)}
+B.kick=Math.max(0,(B.kick||0)-dt)
+if(level%6===0)bossTick(dt)
+for(let e of B.foes)resolveHits(e)
+for(let u of B.units){if(u.hp<=0)continue;B.joined[u.i]=true;u.hit=(u.hit||0)-dt;u.cd-=dt*(rallied(u.l)?1.85:1)*(ground8(u.l)==='G'?1.3:1)*(help8(u)?1.35:1);u.sleep-=dt;if(u.sleep<=0&&u.cd<=0)fire(u)}
+for(let e of [...B.foes]){
+let i=e.i,p=E[i];e.hit=(e.hit||0)-dt;e.ice-=dt;e.seal-=dt;e.cd-=dt;e.skill-=dt
+if(e.hp<=0){fx.push({dead:true,evil:true,x:X(e.l),y:Math.max(154,e.y),i,k:e.small?.42:i===11?.94:.68,ttl:.88});let gain=(e.small?3:9)+(has(5)?7:0);B.sun+=gain;B.kills++;if(i===3)for(let k of [-1,1])spawn(0,e.l,e.y+k*15,true);if(e.y>181)flash(X(e.l),e.y,'+'+gain,gold);continue}
+squad8(e,dt)
+if(e.lift&&e.seal<=0){e.lift=false;e.fly=true}
+if(e.fly&&e.y>500&&!e.dive){e.dive=true;e.act=B.time}
+if(i===11&&e.skill<=0&&B.time<105){e.act=B.time;spawn(level>=12&&e.hp<e.max*.5?(level===18?4:2):1,(e.l+1)%4,e.y-35);e.skill=7}
+let target=!e.fly&&B.units.filter(u=>u.hp>0&&u.l===e.l&&u.y>=e.y-8&&u.y-e.y<(i===5&&e.seal<=0?177:49)).sort((a,b)=>a.y-b.y)[0]
+let rage=i===10&&e.hp<e.max/2&&e.ice<=0
+if(e.stun>B.time)continue
+if(target){if(e.cd<=0){e.act=B.time;target.hit=.2;if(target.i===2){target.act=B.time;if(trained(2)){if(!e.incoming)e.incoming=[];e.incoming.push({i:2,at:B.time+.1,power:10})}}
+fx.push({x:X(e.l),y:e.y,end:X(target.l),ey:target.y,b:pink,kind:i===5?0:6,ttl:.36});let strike=p[3]*(rage?2:1)*(B.time>105?4:1);bite8(e,target,strike);e.cd=1;beep(806)}}
+else e.y+=p[2]*dt*speed8(e)*(B.trial===1?1.22:1)*(e.ice>0?.42:rage?2:1)
+if(e.y>570){B.breach[e.l]++;B.leak={l:e.l,i:e.i};e.act=B.time;B.life=Math.max(0,B.life-(i===11?3:1));e.hp=0;beep(91)}}
+B.units=B.units.filter(u=>u.hp>0);B.foes=B.foes.filter(e=>e.hp>0)
+if(B.aim&&!B.foes.some(e=>e.id===B.aim))B.aim=null
+if(B.time>145&&B.foes.length)B.life=0
+if(!B.life||!B.queue.length&&!B.foes.length){won=B.life>0;page='finish';B.outro=.9;d.ticket=null;settle()
+if(won&&!B.trial){d.open=Math.min(24,Math.max(d.open,level+1));d.medals[level]=Math.max(d.medals[level]||0,B.life)}save();beep(won?900:99)}
+else if(old!==Math.floor(B.time))checkpoint()}
+function tap(x,y,w,h,fn){buttons.push({x,y,w,h,fn})}
+function portrait(i,x,y,k){drawZombie(i,x,y,k,'idle',0,1)}
+function villain(i,x,y,k){drawPlant(i,x,y,k,'idle',0)}
+function mapScreen(){
+hud();txt('月光镇   ·   '+stars()+' / 72 星',210,96,23);txt('已通关卡可选夜巡   ·   '+Object.keys(d.records).length+' / 72',210,123,15,gold)
+for(let a=0;a<4;a++){
+let y=154+a*146
+txt(['分裂与空袭','炮阵与孢雾','换路与地道','混编与双王'][a],300,y,15,dim)
+txt(['01   南瓜街','02   迷雾林','03   霓虹港','04   月蚀城'][a],101,y,18,mint)
+for(let j=0;j<6;j++){
+let n=a*6+j+1,x=17+j*65,b=n<=d.open
+box(x,y+24,58,81,15,b?n===d.open?gold:panel:ink)
+txt(n,x+29,y+51,21,n===d.open?ink:b?white:dim)
+txt(d.medals[n]?'★'.repeat(d.medals[n]):b?j===5?'首领':'出战':'锁',x+29,y+82,13,n===d.open?ink:gold)
+tap(x,y+24,58,81,()=>{if(!b)return say('先守住上一关');enterStage(n)})}}
+btn(740,'返回营地',back,panel)}
+function prep(){
+txt('第 '+level+' 关   '+names[level-1],109,36,20);btn(11,'手册',()=>{guideBack8='deck';guideTab8=0;guideId8=focus;page='guide'},panel,225,86,43);btn(11,'剧情',()=>storyReplay(level,()=>page='deck'),panel,319,87,43)
+draft8()
+txt('自选守军   '+deck.length+' / 6',90,278,17)
+btn(256,'清空',()=>{deck=[]},panel,183,86,40)
+btn(256,'看波次',showBrief,gold,280,126,40)
+Z.forEach((z,i)=>{let x=12+i%4*100,y=307+Math.floor(i/4)*104,on=deck.includes(i)
+box(x,y,95,96,14,on?panel:ink,on?mint:null);portrait(i,x+48,y+41,.55);txt(z[0]+' '+training()[i].cost,x+48,y+79,15,on?gold:dim)
+tap(x,y,95,96,()=>{focus=i;if(i===1&&trial===2)return say('断粮禁用灯笼');if(on)deck.splice(deck.indexOf(i),1);else if(deck.length<6)deck.push(i);else say('先移出一位守军')})})
+txt(Z[focus][0]+'  ·  '+Z[focus][5],210,642,17,mint)
+if(d.medals[level]){btn(664,'夜巡 · '+rules[trial],()=>page='challenge',panel,12,146,45);txt(trial?terms[trial]:'常规战',283,687,14,gold)}
+else{txt('每波间可换一张',210,679,16,gold);txt('余额 '+d.gold+' 金币',210,708,15)}
+btn(730,'选关',()=>page='map',panel,14,97)
+btn(730,deck.length<6?'已选 '+deck.length+' / 6':d.gold>=10?(trial?rules[trial]+'出战 −10 金币':'出战   −10 金币'):'学词赚门票',()=>deck.length<6?say('请选满六位守军'):start(),gold,122,284)}
+function bar(x,y,p,b){box(x-27,y,54,5,2,ink);box(x-26,y+1,52*Math.min(1,Math.max(0,p)),3,1,b)}
+function board(dt){
+scenery(level);box(0,0,420,840,0,'#140e2666');box(0,0,420,60,0,'#1e1a39');box(0,559,420,281,0,'#171329bb')
+dot(24,31,11,gold);dot(29,27,9,'#1e1a39');txt(Math.floor(B.sun),65,31,21,gold);txt('♥'.repeat(B.life),145,31,19,pink)
+txt(level+'关 '+Math.min(3,1+B.wave)+'/3波',237,31,15)
+btn(10,fast+'×',()=>{fast=3-fast},panel,304,49,40);btn(10,'Ⅱ',hold,panel,360,49,40)
+for(let l=0;l<4;l++){
+let x=X(l),q=B.queue.find(v=>v.l===l)
+laneLabel(l,q)
+for(let r=0;r<5;r++){
+let y=176+r*85
+let theme=[['#355053','#40605b','#658076'],['#304458','#384f65','#637d98'],['#443961','#523f73','#836793'],['#56334a','#683c56','#9a6465']][Math.floor((level-1)/6)]
+box(x-48,y-41,96,82,13,theme[(r+l)%2]+'bf')
+box(x-39,y-38,78,3,2,theme[2])
+for(let j=0;j<4;j++){let a=x-36+j*19,b=y+22+Math.cos(l+r*j)*5;dot(a,b,1.6,theme[2]);dot(a+4,b-4,1,theme[2])}
+txt('＋',x,y,18,theme[2]);tap(x-48,y-41,96,82,()=>gridAction(l,r))}}
+g.save();g.beginPath();g.rect(0,128,420,431);g.clip()
+fieldPaint8()
+if(B.kick>0&&d.shake!==false)g.translate(18*B.kick*Math.sin(B.time*117),17*B.kick*Math.cos(B.time*101))
+for(let u of B.units){
+let x=X(u.l),y=u.y;if(help8(u))ring(x,y,31,'#76f6c38a',3);actor(u,false,x,y,.65);bar(x,y+33,u.hp/u.max,mint)
+txt(u.sleep>0?'Zz':'★'.repeat(u.rank),x+24,y-26,12,gold)}
+for(let e of B.foes){
+let x=X(e.l),y=Math.max(e.i===11?173:150,e.y)-Math.max(0,e.hit||0)*36
+
+if(e.ice>0||e.hit>0)dot(x,y,31,e.hit>0?white:'#76dcff')
+actor(e,true,x,y+Math.sin(8*t)*2,(e.small?.42:e.i===11?.94:.68)*Math.min(1,.45+(e.y-88)/95))
+signal8(e,x,y)
+if(e.y>156&&e.i!==11)bar(x,y-32,e.hp/e.max,pink)
+if(e.armor||e.fly||e.seal>0||e.stun>B.time)txt(e.stun>B.time?'晕':e.armor?'甲':e.fly?'飞':'封',x+31,y-15,14,gold)}
+effects(dt);if(level%6===0)bossDraw()
+if(sel===-2&&mover&&B.units.includes(mover))ring(X(mover.l),mover.y,35,gold,4)
+g.restore()
+let alert=sel===-3?'集火暂停    /    选择目标':liveHint()
+box(0,559,420,42,0,alert?'#753354':panel)
+txt(alert|| (sel===-2?(mover?'再点目标格，或交换两名守军':'先选尸宝，再点目标格'):sel===-1?(B.go?'撤回守军，返还部分月光':'战前撤回，全额返还月光'):Z[sel][0]+'   ·   '+B.stats[sel].cost+' 月光     /     波次情报  ›'),210,580,16,alert?gold:white)
+tap(0,559,420,42,showBrief)
+deck.forEach((i,j)=>{
+let x=5+j*69,z=Z[i]
+box(x,612,64,103,13,sel===i?mint:B.sun<B.stats[i].cost?'#342e49':panel)
+portrait(i,x+32,644,.46);txt(z[0],x+32,674,15,sel===i?ink:white)
+txt(B.cool[i]>0?Math.ceil(B.cool[i])+'s':B.stats[i].cost,x+32,698,15,sel===i?ink:gold)
+tap(x,612,64,103,()=>{mover=null;sel=i})})
+btn(733,'撤回',()=>{mover=null;sel=sel===-1?deck[0]:-1},sel===-1?pink:panel,6,73,51)
+btn(733,B.moveReady>B.time?'移 '+Math.ceil(B.moveReady-B.time)+'s':sel===-2?'取消':'调位',selectMove,sel===-2?mint:panel,85,74,51)
+btn(733,B.go?'月潮 '+(B.pulse>0?Math.ceil(B.pulse)+'s':''):'放出恶霸',()=>{if(B.go)pulse();else if(!B.units.length)say('先点下方卡片，再点格子');else{B.go=true;checkpoint()}},gold,165,165,51)
+btn(733,!B.go?'手册':sel===-3?'取消':B.aim?'解除':'集火',()=>{mover=null;if(!B.go){guideBack8='play';guideTab8=2;page='guide';return}if(B.aim){B.aim=null;checkpoint();sel=deck[0]}else sel=sel===-3?deck[0]:-3},sel===-3||B.aim?pink:panel,336,78,51)
+txt(sel===-3?'射程内的守军优先攻击目标  ·  无额外伤害':sel===-2?'点两格移动或交换  ·  战斗中冷却 6 秒':B.time>105?'加时！恶霸攻击 ×4，145 秒前清场':B.field.key?climateLabel(B.wave):!B.go?'战前布阵   ·   撤回全额返还':'晴夜',210,811,15,B.field.tint)}
+function dialog(){
+let p=page==='pause',pr=page==='prize'
+portrait(won||pr?11:2,210,203,1.7)
+box(20,316,380,482,26,ink)
+txt(pr?'十词通关  +10 金币':p?'防线已暂停':won?level===24?'月光镇得救了！':'守住了！':'防线失守',210,378,30,gold)
+txt(pr?'余额 '+d.gold:'第 '+level+' 关   ·   击退 '+B.kills+' 只恶霸',210,434,19)
+txt(pr?'一局消耗 10 金币':p?'进度已保存，继续无需付费':won?B.score?rules[B.trial]+'  '+B.score+' 分':'★'.repeat(B.life):B.time>145?'守军火力不足，超时失守':B.cause|| (B.leak?'第 '+(B.leak.l+1)+' 路漏了'+E[B.leak.i][0]:E[roster()[0]][4]),210,489,18,mint)
+if(!p)txt(pr?'训练所   ·   星砂 +2':B.report,210,520,15,gold)
+btn(547,p?'继续战斗':pr?(d.ticket?'继续上局':d.pending?'返回第 '+d.pending.level+' 关':'去选关'):won?'返回关卡':'调整阵容',()=>page=p?'play':pr?'ready':won?'map':'deck')
+btn(625,p?'查看图鉴':'再学一组',p?()=>{guideBack8='play';guideTab8=2;page='guide'}:study,panel)
+btn(704,'返回营地',back,panel)
+if(!p&&!pr)btn(40,'查看战报',()=>page='report',panel,258,138,45)
+if(p)btn(42,'放弃本局',()=>page='quit',panel,264,131,46)}
+function quit(){box(22,222,376,390,24,ink);txt('确认放弃本局？',210,291,27);txt('清除本局存档，不退回门票',210,346,18,pink);btn(404,'继续战斗',()=>page='play');btn(490,'确认放弃',()=>{d.ticket=null;save();back()},pink)}
+c.onpointerdown=e=>{musicUnlock();let r=c.getBoundingClientRect(),x=(e.clientX-r.left)*420/r.width,y=(e.clientY-r.top)*840/r.height
+if(sel===-3&&page==='play'&&y>130&&y<559){
+ buttons=[];target8(Math.max(0,Math.min(3,Math.round((x-60)/100))),0,y);return
+}
+let b=buttons.find(v=>x>=v.x&&x<=v.x+v.w&&y>=v.y&&y<=v.y+v.h)
+if(b){
+ if(page==='play'&&sel===-3&&b.y!==733&&b.y!==10)return
+ if(page==='play'&&sel===-3&&b.y===733&&b.x!==336)return
+ buttons=[];beep(420);b.fn()
+}}
+let prev=0
+function draw(ms){musicUpdate();t=ms/1000;let dt=Math.min(.06,t-prev);prev=t;buttons=[]
+if(page==='ready'){if(d.ticket)start();else if(d.pending){level=d.pending.level;deck=d.pending.deck;trial=d.pending.trial||0;d.pending=null;save();page='deck'}else page='map'}
+if(page==='play'&&sel!==-3){for(let i=0;i<fast&&page==='play';i++)tick(dt)}
+if(page==='finish'){B.outro-=dt;if(B.outro<=0)resultScene()}
+if(page==='play'||page==='finish'){board(sel===-3?0:page==='finish'?dt:dt*fast);if(page==='finish')buttons=[]}
+else if(page==='formation')reform8()
+else if(page==='story')storyDraw()
+else{scenery(page==='home'||page==='map'||page==='camp'?d.open:level);if(page!=='home'&&page!=='camp')box(0,0,420,840,0,'#110d29a9')
+if(page==='home')home();else if(page==='brief')briefing();else if(page==='bench')bench();else if(page==='report')report();else if(page==='challenge')challenge();else if(page==='camp')camp();else if(page==='audio')audioOptions();else if(['correction','quiz','reverse'].includes(page))lesson();else if(page==='gallery')gallery();else if(page==='choose')choose();else if(page==='map')mapScreen();else if(page==='deck')prep();else if(page==='guide')guide();else if(page==='quit')quit();else dialog()}
+if(t<until){box(20,255,380,49,15,ink);txt(msg,210,280,17,gold)}
+requestAnimationFrame(draw)}
+requestAnimationFrame(draw)
+</script>
